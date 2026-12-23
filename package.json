@@ -1,0 +1,21 @@
+{
+  "name": "willchair",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node \"communication _Copy.js\"",
+    "test": "node --test tests/server-test.js && sh tests/run.sh"
+  },
+  "dependencies": {
+    "express": "^4.22.0",
+    "express-rate-limit": "^8.7.6",
+    "serialport": "^13.0.0",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}
