@@ -2,13 +2,16 @@
 <html >
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width">
   <title>Robotic arm</title>
   <link rel="stylesheet" type="text/css" href="style.css">
 </head>
 <body>
-  <button class="button button2" onclick="turnOff()"> OFF </button>
+  <button class="button off" onclick="turnOff()"> OFF </button>
   <button class="button button2" onclick="right()"> RIGHT </button>
   <button class="button button2" onclick="left()"> LEFT </button>
+  <button class="button button2" onclick="retract()"> RETRACT </button>
+  <p id="state" role="status"></p>
 
 <script src="/socket.io/socket.io.js"></script>
   <!-- Generator: Adobe Illustrator 18.0.0, SVG Export Plug-In  -->
@@ -87,35 +90,52 @@
 
 <script>
   var socket = io();
-</script>
-<script src="https://cdn.socket.io/socket.io-2.0.3.js"></script>
-<script src="http://code.jquery.com/jquery-1.11.1.js"></script>
-<script>
-  var socket = io();
+  var state = document.getElementById('state');
+
+  // The server stops the arm when these messages stop: page closed, wifi lost, computer blocked
+  setInterval(function(){
+    if(!document.hidden) socket.volatile.emit('alive');
+  }, 250);
+
+  function show(text){
+    state.textContent = text;
+  }
+
+  socket.on('chat message', show);
+  socket.on('connect', function(){ show('Connected'); });
+  socket.on('disconnect', function(){ show('CONNECTION LOST, the arm stops'); });
+  // The session is finished, back to the login
+  socket.on('connect_error', function(){ show('No connection. Reload the page and log in again'); });
+
+  // volatile: a click made without a connection is forgotten, it never moves the arm later
+  function send(command){
+    socket.volatile.emit('chat message', command);
+  }
 
   function right(){
-    socket.emit('chat message', "0")
+    send("0");
   }
 
   function left(){
-    socket.emit('chat message', "1")
+    send("1");
+  }
+
+  function retract(){
+    send("r");
   }
 
   function turnOff(){
-    socket.emit('chat message', "a")
+    socket.emit('chat message', "a");
+    // Second way, in case the socket is the problem
+    fetch('/stop', {method: 'POST'}).catch(function(){ show('OFF NOT SENT, CUT THE POWER'); });
   }
 
-  function complex(){
-    socket.emit('chat message', 10)
-  }
-
-  function complexLeft(){
-    socket.emit('chat message', 15)
-  }
-
-  function complexOff(){
-    socket.emit('chat message', 20)
-  }
+  // Space and Escape stop too. A focused button would be clicked by the space
+  document.addEventListener('keydown', function(event){
+    if(event.key !== ' ' && event.key !== 'Escape') return;
+    event.preventDefault();
+    turnOff();
+  });
 
 </script>
 

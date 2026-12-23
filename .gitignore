@@ -1,0 +1,9 @@
+node_modules/
+.env
+.DS_Store
+# Signing keys, each developer has his own
+*.pfx
+# Made by Visual Studio
+.vs/
+bin/
+obj/
