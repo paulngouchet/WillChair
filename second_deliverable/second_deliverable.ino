@@ -1,166 +1,80 @@
-#include <elapsedMillis.h>
+// Final sketch of the arm: turns right by an angle, extends the actuator, waits, retracts it.
+// Commands, one per line: "218split191" (degrees, mm) and "r" (retract). 'a' stops, see ArmSafety.h
+// NEVER TRIED ON THE REAL ARM since the stop was added. First try with nobody in the chair.
+#include <ArmSafety.h>
 
-const int relay1 = 4;
-const int relay2 = 5;
-uint32_t period;
-//int a, b;
-int direct;
-int a ;
-double encoderValue=0; void count();
-double rotation_angle = 0.0;
-double to_be_rotated_by = 0.0;
+// Biggest values of the vision program. Measure the real arm before making them bigger
+const uint16_t MAX_ANGLE = 250;      // degrees
+const uint16_t MAX_DISTANCE = 250;   // mm
+const uint8_t SPEED = 80;
+const uint32_t PAUSE = 15000;        // ms, for the rotation and then to press the button
 
-void turnOff(){
- digitalWrite(8, HIGH);
- digitalWrite(7, LOW);
- analogWrite(9, 0);
- encoderValue = 0 ;
+enum Step { WAITING, TURNING, EXTENDING, PRESSING, RETRACTING };
+Step step = WAITING;
+uint32_t stepAt = 0;
+uint16_t distance = 0;
+
+void go(Step next){
+  step = next;
+  stepAt = millis();
 }
 
-void turnRight(){
- encoderValue = 0 ;
- digitalWrite(8, HIGH);
- digitalWrite(7, LOW);
- analogWrite(9, 80);
+void end(){
+  step = WAITING;
+  arm.setSequence(false);
 }
 
-void turnLeft(){
- encoderValue = 0 ;
- digitalWrite(8, LOW);
- digitalWrite(7, HIGH);
- analogWrite(9, 80);
+// "angle split distance", nothing else is accepted
+bool readMove(const char *text, uint16_t &angle, uint16_t &mm){
+  if(!ArmSafety::readNumber(text, MAX_ANGLE, angle)) return false;
+  if(strncmp(text, "split", 5) != 0) return false;
+  text += 5;
+  return ArmSafety::readNumber(text, MAX_DISTANCE, mm) && *text == '\0';
 }
 
-void count(){
- encoderValue++;
- 
- if((int) encToAngle(encoderValue) == (int) to_be_rotated_by){
-  Serial.println("The instant angle is ");
-  Serial.println(encToAngle(encoderValue));
-  turnOff();
-  encoderValue = 0 ;
- }
- 
+void newCommand(const char *text){
+  uint16_t angle;
+  // A new command during a move is not expected, the safest answer is to stop
+  if(step != WAITING) return arm.stop(F("new command during a move"));
+
+  if(strcmp(text, "r") == 0){
+    if(arm.retract()){
+      arm.setSequence(true);
+      go(RETRACTING);
+    }
+    return;
+  }
+  if(!readMove(text, angle, distance)) return arm.refuse(F("angle or distance not accepted"));
+  // The arm must not turn with the actuator out
+  if(arm.isOut()) return arm.refuse(F("retract the arm first"));
+
+  if(angle > 0 && !arm.rotate(true, SPEED, angle, PAUSE)) return;
+  arm.setSequence(true);
+  go(TURNING);
 }
 
-double encToAngle(double encoder){
- double angle =  (encoder*360)/8400.0;
- return angle;
-}
-
-
-void rotate_left_by(int angle){
- turnLeft();
- to_be_rotated_by = angle;
-}
-
-void rotate_right_by(int angle){
- turnRight();
- to_be_rotated_by = angle;
-}
-
-void extendActuator(){
- digitalWrite(relay1, HIGH);
- digitalWrite(relay2, LOW);
-}
-
-void retractActuator(){
- digitalWrite(relay1, LOW);
- digitalWrite(relay2, HIGH);
-}
-
-void stopActuator(){
- digitalWrite(relay1, LOW);
- digitalWrite(relay2, LOW);
-}
-
-void moveFixedDistance(int distance){
- const int actuator_speed = 30;
- const int reqtime = distance/30;
- uint32_t period = reqtime * 1000;
- elapsedMillis timeElapsed;
- 
- while(timeElapsed < period){
-  extendActuator();
- }
-
-}
-
-void moveFixedDistanceDown(int distance){
- const int actuator_speed = 30;
- const int reqtime = distance/30;
- uint32_t newperiod = reqtime * 1000;
- elapsedMillis newtimeElapsed;
- 
- while(newtimeElapsed < newperiod){
-  retractActuator();
- }
-
-}
-
-void singleFunction(int distance){
- Serial.println(direct);
- Serial.println("starting");
- 
- if(1 == direct){
-  Serial.println("starting2");
-  moveFixedDistance(distance);
- }
- else{
-  Serial.println("starting3");
-  moveFixedDistanceDown(distance);
- }
- 
- if(1 == direct){
-  direct = 0;
- }
- else{
-  direct = 1;
- }
- 
- delay(15000);
-}
-
-void repeat(int distance){ 
- for(int i = 0 ; i < 2 ; i++)
-  singleFunction(distance);
-}
-
-void setup() {
- pinMode(2,INPUT_PULLUP);
- attachInterrupt(digitalPinToInterrupt(2),count,FALLING);
- encoderValue=0;
- // put your setup code here, to run once:
- pinMode(7, OUTPUT);
- pinMode(8,OUTPUT);
- pinMode(9,OUTPUT);
- a = 0;
- direct = 1;
- pinMode(relay1, OUTPUT);
- pinMode(relay2, OUTPUT);
- Serial.begin(9600);
+void setup(){
+  arm.begin(true);
 }
 
 void loop(){
- Serial.print("Starting\n");
- Serial.print("angle of rotation =");
- rotation_angle = encToAngle(encoderValue);
- Serial.println(rotation_angle);
- Serial.println(encoderValue);
- 
- while(Serial.available() > 0){
-  int x =  Serial.parseInt();
-  int y =  Serial.parseInt();
-  delay(1000) ;
-  Serial.println("the first coordinate is ");
-  Serial.print(x);
-  if(x > 0)
-   rotate_right_by(x);  
-  delay(15000); 
-  if(y>0)
-   repeat(y) ;
- }
- 
- delay(500);
+  arm.update();
+  // After a stop the rest of the sequence is forgotten
+  if(arm.wasStopped()) step = WAITING;
 
+  const char *text = arm.command();
+  if(text) newCommand(text);
+
+  uint32_t elapsed = millis() - stepAt;
+  if(step == WAITING || arm.moving()) return;
+
+  if(step == TURNING && elapsed >= PAUSE){
+    if(distance == 0) end();
+    else if(arm.extend(distance)) go(EXTENDING);
+  }
+  else if(step == EXTENDING) go(PRESSING);
+  else if(step == PRESSING && elapsed >= PAUSE){
+    if(arm.retract()) go(RETRACTING);
+  }
+  else if(step == RETRACTING) end();
 }
