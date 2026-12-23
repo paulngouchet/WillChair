@@ -9,6 +9,7 @@ namespace dummyTransferData
     static class Program
     {
         /// <summary>
+        // Opens the window of Form1
         /// The main entry point for the application.
         /// </summary>
         [STAThread]
