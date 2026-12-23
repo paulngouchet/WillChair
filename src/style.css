@@ -1,3 +1,18 @@
+/* Before the scss below, which the browser can not read */
+.off {
+  display: block;
+  width: 100%;
+  min-height: 90px;
+  background: #c00000;
+  color: #ffffff;
+  font-size: 40px;
+}
+
+#state {
+  color: #ffffff;
+  font-size: 20px;
+}
+
 $fly-in-time: 3s;
 $hover-bezier: cubic-bezier(0.57, 0.19, 0.25, 0.75);
 $spacing-unit: 28px;
