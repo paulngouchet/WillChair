@@ -1,35 +1,30 @@
-//defining Pins names for the code
-int pwm=9; int forward=7; int reverse=8;
-double encoderValue=0; void count(void);
+// Counts the pulses of the encoder to calibrate it: "0" turns slowly, 'a' stops, the count is printed.
+// Send 'a' after one full turn and put the number in PULSES_PER_TURN of ArmSafety.h.
+// It was turning alone at power on.
+// NEVER TRIED ON THE REAL ARM since the stop was added. First try with nobody in the chair.
+#include <ArmSafety.h>
+
+const uint32_t MAX_TIME = 60000;  // ms
+uint32_t printedAt = 0;
+
+void printPulses(){
+  Serial.print(F("pulses "));
+  Serial.println(arm.readPulses());
+}
 
 void setup(){
-  Serial.begin(9600);
-  pinMode(2,INPUT_PULLUP);
-  attachInterrupt(digitalPinToInterrupt(2),count,FALLING);
-  encoderValue=0;
-  // put your setup code here, to run once:
-  pinMode(7, OUTPUT);
-  pinMode(8,OUTPUT);
-  pinMode(9,OUTPUT);
-
+  arm.begin(false);
 }
 
 void loop(){
-  digitalWrite(8, HIGH);
-  digitalWrite(7, LOW);
-  analogWrite(9, 50);
-  Serial.print("Starting\n");
-  Serial.print("angle of rotation =");
-  Serial.println(encoderValue);
-  Serial.println(encToAngle(encoderValue));
-  delay(250);
-}
-
-void count(){
-  encoderValue++;
-}
-
-double encToAngle(double encoder){
-  double angle =  (encoder*360)/8100.0;
-  return angle;
+  arm.update();
+  if(arm.wasStopped()) printPulses();
+  if(arm.moving() && millis() - printedAt >= 250){
+    printedAt = millis();
+    printPulses();
+  }
+  const char *text = arm.command();
+  if(!text) return;
+  if(strcmp(text, "0") == 0) arm.rotate(true, 50, 0, MAX_TIME);
+  else arm.refuse(F("unknown command"));
 }

@@ -1,94 +1,47 @@
-double encoderValue=0; void count();
-double rotation_angle = 0.0;
-double to_be_rotated_by = 0.0;
+// Rotation with the encoder: "90split45" turns right by 90 degrees, waits, turns left by 45. 'a' stops.
+// NEVER TRIED ON THE REAL ARM since the stop was added. First try with nobody in the chair.
+#include <ArmSafety.h>
 
-void turnOff(){
-  digitalWrite(8, HIGH);
-  digitalWrite(7, LOW);
-  analogWrite(9, 0);
-  encoderValue = 0 ;
-}
+const uint16_t MAX_ANGLE = 250;   // degrees
+const uint8_t SPEED = 80;
+const uint32_t PAUSE = 15000;     // ms for each rotation
 
+enum Step { WAITING, RIGHT, LEFT };
+Step step = WAITING;
+uint32_t stepAt = 0;
+uint16_t left_angle = 0;
 
-void turnRight(){
-  encoderValue = 0 ;
-  digitalWrite(8, HIGH);
-  digitalWrite(7, LOW);
-  analogWrite(9, 80);
-}
-
-
-void turnLeft(){
-  encoderValue = 0 ;
-  digitalWrite(8, LOW);
-  digitalWrite(7, HIGH);
-  analogWrite(9, 80);
-}
-
-
-
-void count(){
-  encoderValue++;
-
-  if((int) encToAngle(encoderValue) == (int) to_be_rotated_by){
-    Serial.println("The instant angle is ");
-    Serial.println(encToAngle(encoderValue));
-    turnOff();
-    encoderValue = 0 ;
+void newCommand(const char *text){
+  uint16_t angle;
+  if(step != WAITING) return arm.stop(F("new command during a move"));
+  bool good = ArmSafety::readNumber(text, MAX_ANGLE, angle) && strncmp(text, "split", 5) == 0;
+  if(good){
+    text += 5;
+    good = ArmSafety::readNumber(text, MAX_ANGLE, left_angle) && *text == '\0';
   }
-}
-
-double encToAngle(double encoder){
-  double angle =  (encoder*360)/8400.0;
-  return angle ;
-}
-
-
-void rotate_left_by(int angle){
-  turnLeft();
-  to_be_rotated_by = angle;
-}
-
-void rotate_right_by(int angle){
-  turnRight();
-  to_be_rotated_by = angle ;
+  if(!good) return arm.refuse(F("angle not accepted"));
+  if(angle > 0 && !arm.rotate(true, SPEED, angle, PAUSE)) return;
+  arm.setSequence(true);
+  step = RIGHT;
+  stepAt = millis();
 }
 
 void setup(){
-  pinMode(2,INPUT_PULLUP);
-  attachInterrupt(digitalPinToInterrupt(2),count,FALLING);
-  encoderValue=0;
-  // put your setup code here, to run once:
-  pinMode(7, OUTPUT);
-  pinMode(8,OUTPUT);
-  pinMode(9,OUTPUT);
-  Serial.begin(9600);
+  arm.begin(false);
 }
 
 void loop(){
-  Serial.print("Starting\n");
-  Serial.print("angle of rotation =");
-  rotation_angle = encToAngle(encoderValue);
-  Serial.println(rotation_angle);
-  Serial.println(encoderValue);
+  arm.update();
+  if(arm.wasStopped()) step = WAITING;
+  const char *text = arm.command();
+  if(text) newCommand(text);
 
-  while(Serial.available() > 0){
-    int x =  Serial.parseInt();
-    int y =  Serial.parseInt();
-    delay(1000);
-    Serial.println("the first coordinate is ");
-    Serial.print(x);
-    
-    if(x > 0)
-      rotate_right_by(x);
-
-    delay(15000);
-
-     if(y>0)
-     rotate_left_by(y);
-    
+  if(step == WAITING || arm.moving()) return;
+  if(step == RIGHT && millis() - stepAt < PAUSE) return;
+  if(step == RIGHT && left_angle > 0){
+    if(arm.rotate(false, SPEED, left_angle, PAUSE)) step = LEFT;
+    return;
   }
-
-  delay(500);
-
+  step = WAITING;
+  arm.setSequence(false);
 }

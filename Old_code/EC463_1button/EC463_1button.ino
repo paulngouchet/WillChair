@@ -1,103 +1,52 @@
-const int buttonPin = 12;  // the number of the pushbutton pin// the current state of the output pin
-int lastButtonState = LOW;   // the previous reading from the input pin
-// the following variables are unsigned longs because the time, measured in
-// milliseconds, will quickly become a bigger number than can be stored in an int.
-unsigned long lastDebounceTime = 0;  // the last time the output pin was toggled
-unsigned long debounceDelay = 50;    // the debounce time; increase if the output flickers
-int ledState = -1;
-const int buttonPin1 = 4;    // the number of the pushbutton pin                // the current reading from the input pin
-int lastButtonState1 = LOW;   // the previous reading from the input pin
-// the following variables are unsigned longs because the time, measured in
-// milliseconds, will quickly become a bigger number than can be stored in an int.
-unsigned long lastDebounceTime1 = 0;  // the last time the output pin was toggled
-unsigned long debounceDelay1 = 50;    // the debounce time; increase if the output flickers
-int ledState1 = -1;
+// Rotation motor alone, without the encoder. "0" turns right, "1" turns left, 'a' stops.
+// Two buttons do the same on the arm, on the pins 12 and 4.
+// NEVER TRIED ON THE REAL ARM since the stop was added. First try with nobody in the chair.
+#include <ArmSafety.h>
 
-void setup() {
-  pinMode(buttonPin, INPUT);
-  pinMode(buttonPin1, INPUT);
-  // put your setup code here, to run once:
-  pinMode(7, OUTPUT);
-  pinMode(8,OUTPUT);
-  pinMode(9,OUTPUT);
-  Serial.begin(9600);
-}
+const uint8_t SPEED = 250;
+const uint32_t MAX_TIME = 5000;   // ms, nothing else limits the angle here
 
-void loop() {
-  int buttonState = digitalRead(buttonPin);
+// The motor turns only while one button is held. The two together, or releasing it, stops
+const uint8_t BUTTON_RIGHT = 12;
+const uint8_t BUTTON_LEFT = 4;
+const uint32_t DEBOUNCE = 50;     // ms
+uint8_t lastButtons = 3;          // 1 right, 2 left. 3 at power on, so a button already pressed does nothing
+uint8_t buttons = 3;
+uint32_t buttonsAt = 0;
+bool turningByButton = false;
 
-  if((millis() - lastDebounceTime) > debounceDelay){
-    //if the button has been pressed, lets toggle the LED from "off to on" or "on to off"
-
-    if((buttonState == HIGH) && (ledState < 0)){
-      Serial.println("it is working ");
-      turnRight(); //turn LED on
-      ledState = -ledState; //now the LED is on, we need to change the state
-      lastDebounceTime = millis(); //set the current time
-    }
-    else if((buttonState == HIGH) && (ledState > 0)){
-      turnOff(); //turn LED off
-      ledState = -ledState; //now the LED is off, we need to change the state
-      lastDebounceTime = millis(); //set the current time
-    }//close if/else
-
-  }
-
-  int buttonState1 = digitalRead(buttonPin1);
-
-  if((millis() - lastDebounceTime1) > debounceDelay1){
-    //if the button has been pressed, lets toggle the LED from "off to on" or "on to off"
-    if((buttonState1 == HIGH) && (ledState1 < 0)){
-      Serial.println("it is working 2 ");
-      turnLeft(); //turn LED on
-      ledState1 = -ledState1; //now the LED is on, we need to change the state
-      lastDebounceTime1 = millis(); //set the current time
-    }
-    else if((buttonState1 == HIGH) && (ledState1 > 0)){
-      turnOff(); //turn LED off
-      ledState1 = -ledState1; //now the LED is off, we need to change the state
-      lastDebounceTime1 = millis(); //set the current time
-    }//close if/else
-
-  }
-
-
-  while(Serial.available() > 0){
-    char number = (char) Serial.read();
-    if(number == '0'){
-      turnRight();
-    }
-
-    if(number == '1'){
-      turnLeft();
-    }
-
-    if(number == 'a'){
-      turnOff();
+void readButtons(){
+  uint8_t now = (digitalRead(BUTTON_RIGHT) == HIGH ? 1 : 0) | (digitalRead(BUTTON_LEFT) == HIGH ? 2 : 0);
+  if(now != lastButtons){
+    lastButtons = now;
+    buttonsAt = millis();
+    // Releasing stops without waiting for the debounce
+    if(turningByButton){
+      turningByButton = false;
+      arm.stop(F("button"));
     }
   }
-
-  delay(500);
-
+  if(now == buttons || millis() - buttonsAt < DEBOUNCE) return;
+  uint8_t before = buttons;
+  buttons = now;
+  // Only from "nothing pressed", so after a stop the button must be released first
+  if(before == 0 && (now == 1 || now == 2))
+    turningByButton = arm.rotate(now == 1, SPEED, 0, MAX_TIME, true);
 }
 
-
-void turnOff(){
-  digitalWrite(8, HIGH);
-  digitalWrite(7, LOW);
-  analogWrite(9, 0);
+void setup(){
+  pinMode(BUTTON_RIGHT, INPUT);
+  pinMode(BUTTON_LEFT, INPUT);
+  arm.begin(false);
 }
 
-
-void turnRight(){
-  digitalWrite(8, HIGH);
-  digitalWrite(7, LOW);
-  analogWrite(9, 250);
-}
-
-
-void turnLeft(){
-  digitalWrite(8, LOW);
-  digitalWrite(7, HIGH);
-  analogWrite(9, 250);
+void loop(){
+  arm.update();
+  if(arm.wasStopped()) turningByButton = false;
+  readButtons();
+  const char *text = arm.command();
+  if(!text) return;
+  if(strcmp(text, "0") == 0) arm.rotate(true, SPEED, 0, MAX_TIME);
+  else if(strcmp(text, "1") == 0) arm.rotate(false, SPEED, 0, MAX_TIME);
+  else arm.refuse(F("unknown command"));
 }

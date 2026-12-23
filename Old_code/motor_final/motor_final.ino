@@ -1,36 +1,20 @@
+// Rotation motor alone, without the encoder. "0" turns right, "1" turns left, 'a' stops.
+// NEVER TRIED ON THE REAL ARM since the stop was added. First try with nobody in the chair.
+#include <ArmSafety.h>
+
+const uint8_t SPEED = 250;
+const uint32_t MAX_TIME = 5000;   // ms, nothing else limits the angle here
+
 void setup(){
-  // put your setup code here, to run once:
-  pinMode(7, OUTPUT);
-  pinMode(8,OUTPUT);
-  pinMode(9,OUTPUT);
-  Serial.begin(9600);
+  arm.begin(false);
 }
 
-void loop() {
-
-  while(Serial.available() > 0){
-    char number = (char) Serial.read();
-
-    if(number == '0'){
-      digitalWrite(8, HIGH);
-      digitalWrite(7, LOW);
-      analogWrite(9, 250);
-    }
-
-     if(number == '1'){
-       digitalWrite(8, LOW);
-       digitalWrite(7, HIGH);
-       analogWrite(9, 250);
-     }
-
-     if(number == 'a'){
-       digitalWrite(8, HIGH);
-       digitalWrite(7, LOW);
-       analogWrite(9, 0);
-     }
-
-   }
-
-   delay(500);
-
- }
+void loop(){
+  arm.update();
+  const char *text = arm.command();
+  if(!text) return;
+  // A click during a move stops it, see canStart in ArmSafety.h
+  if(strcmp(text, "0") == 0) arm.rotate(true, SPEED, 0, MAX_TIME);
+  else if(strcmp(text, "1") == 0) arm.rotate(false, SPEED, 0, MAX_TIME);
+  else arm.refuse(F("unknown command"));
+}

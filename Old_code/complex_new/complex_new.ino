@@ -1,128 +1,53 @@
-const int buttonPin = 12;
-int lastButtonState = LOW;
-unsigned long lastDebounceTime = 0;
-unsigned long debounceDelay = 50;
-int ledState = -1;
-const int buttonPin1 = 4;
-int lastButtonState1 = LOW;
-unsigned long lastDebounceTime1 = 0;
-unsigned long debounceDelay1 = 50;
-int ledState1 = -1;
-double encoderValue=0; void count();
-double rotation_angle = 0.0;
-double to_be_rotated_by = 30;
+// Rotation with the encoder. "10" turns right by 10 degrees, "15" turns left by 15 degrees, "20" or 'a' stops.
+// Two buttons on the arm, on the pins 12 and 4, turn by 30 degrees at most.
+// NEVER TRIED ON THE REAL ARM since the stop was added. First try with nobody in the chair.
+#include <ArmSafety.h>
 
-void turnOff(){
- encoderValue = 0 ;
- digitalWrite(8, HIGH);
- digitalWrite(7, LOW);
- analogWrite(9, 0);
-}
+const uint8_t SPEED = 90;
+const uint32_t MAX_TIME = 5000;   // ms
 
+// The motor turns only while one button is held. The two together, or releasing it, stops
+const uint8_t BUTTON_RIGHT = 12;
+const uint8_t BUTTON_LEFT = 4;
+const uint32_t DEBOUNCE = 50;     // ms
+uint8_t lastButtons = 3;          // 1 right, 2 left. 3 at power on, so a button already pressed does nothing
+uint8_t buttons = 3;
+uint32_t buttonsAt = 0;
+bool turningByButton = false;
 
-void turnRight(){
- encoderValue = 0 ;
- digitalWrite(8, HIGH);
- digitalWrite(7, LOW);
- analogWrite(9, 90);
-}
-
-
-void turnLeft(){
-  encoderValue = 0 ;
-  digitalWrite(8, LOW);
-  digitalWrite(7, HIGH);
-  analogWrite(9, 90);
-}
-
-
-void count(){
-  encoderValue++;
-
-  if((int) encToAngle(encoderValue) == (int) to_be_rotated_by){
-    Serial.println("The instant angle is ");
-    Serial.println(encToAngle(encoderValue));
-    turnOff();
-    encoderValue = 0;
+void readButtons(){
+  uint8_t now = (digitalRead(BUTTON_RIGHT) == HIGH ? 1 : 0) | (digitalRead(BUTTON_LEFT) == HIGH ? 2 : 0);
+  if(now != lastButtons){
+    lastButtons = now;
+    buttonsAt = millis();
+    // Releasing stops without waiting for the debounce
+    if(turningByButton){
+      turningByButton = false;
+      arm.stop(F("button"));
+    }
   }
-
+  if(now == buttons || millis() - buttonsAt < DEBOUNCE) return;
+  uint8_t before = buttons;
+  buttons = now;
+  // Only from "nothing pressed", so after a stop the button must be released first
+  if(before == 0 && (now == 1 || now == 2))
+    turningByButton = arm.rotate(now == 1, SPEED, 30, MAX_TIME, true);
 }
-
-double encToAngle(double encoder){
-  double angle =  (encoder*360)/8400.0;
-  return angle;
-}
-
 
 void setup(){
- pinMode(buttonPin, INPUT);
- pinMode(buttonPin1, INPUT);
- pinMode(2,INPUT_PULLUP);
- attachInterrupt(digitalPinToInterrupt(2),count,FALLING);
- encoderValue=0;
- pinMode(7, OUTPUT);
- pinMode(8,OUTPUT);
- pinMode(9,OUTPUT);
- Serial.begin(9600);
+  pinMode(BUTTON_RIGHT, INPUT);
+  pinMode(BUTTON_LEFT, INPUT);
+  arm.begin(false);
 }
 
-void loop() {
-  int buttonState = digitalRead(buttonPin);
-
-    if((millis() - lastDebounceTime) > debounceDelay){
-      if((buttonState == HIGH) && (ledState < 0)){
-        turnRight();
-        ledState = -ledState;
-        lastDebounceTime = millis();
-      }
-      else if((buttonState == HIGH) && (ledState > 0)){
-        turnOff();
-        ledState = -ledState;
-        lastDebounceTime = millis();
-      }
-    }
-
-    int buttonState1 = digitalRead(buttonPin1);
-
-    if((millis() - lastDebounceTime1) > debounceDelay1) {
-      if( (buttonState1 == HIGH) && (ledState1 < 0) ) {
-        turnLeft();
-        ledState1 = -ledState1;
-        lastDebounceTime1 = millis();
-      }
-    else if((buttonState1 == HIGH) && (ledState1 > 0)){
-      turnOff();
-      ledState1 = -ledState1;
-      lastDebounceTime1 = millis();
-    }
-  }
-
-  Serial.print("Starting\n");
-  Serial.print("angle of rotation =");
-  rotation_angle = encToAngle(encoderValue);
-  Serial.println(rotation_angle);
-  Serial.println(encoderValue);
-
-  while(Serial.available() > 0){
-
-    int number =  Serial.parseInt();
-    if(number == 10){
-      turnRight();
-      to_be_rotated_by = 10.0 ;
-      Serial.println("to be rotated by is");
-      Serial.println(to_be_rotated_by);
-    }
-
-     if(number == 15){
-       turnLeft();
-       to_be_rotated_by = 15.0;
-     }
-
-     if(number == 20){
-       turnOff();
-     }
-
-   }
-
-   delay(500);
- }
+void loop(){
+  arm.update();
+  if(arm.wasStopped() || !arm.moving()) turningByButton = false;
+  readButtons();
+  const char *text = arm.command();
+  if(!text) return;
+  if(strcmp(text, "10") == 0) arm.rotate(true, SPEED, 10, MAX_TIME);
+  else if(strcmp(text, "15") == 0) arm.rotate(false, SPEED, 15, MAX_TIME);
+  else if(strcmp(text, "20") == 0) arm.stop(F("OFF"));
+  else arm.refuse(F("unknown command"));
+}
