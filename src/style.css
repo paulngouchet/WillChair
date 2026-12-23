@@ -1,3 +1,4 @@
+/* Style of the page. Written in SCSS ($ variables and @for) but served as plain CSS, so the browser ignores those lines. */
 $fly-in-time: 3s;
 $hover-bezier: cubic-bezier(0.57, 0.19, 0.25, 0.75);
 $spacing-unit: 28px;
@@ -117,6 +118,7 @@ body {
 }
 
 
+/* Buttons of index2.html */
 .button {
     background-color: #4CAF50; /* Green */
     border: none;
