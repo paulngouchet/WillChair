@@ -1,9 +1,11 @@
+// Same motor test as EC463_1 with two buttons added: pin 12 turns right, pin 4 turns left, a second press stops.
 const int buttonPin = 12;  // the number of the pushbutton pin// the current state of the output pin
 int lastButtonState = LOW;   // the previous reading from the input pin
 // the following variables are unsigned longs because the time, measured in
 // milliseconds, will quickly become a bigger number than can be stored in an int.
 unsigned long lastDebounceTime = 0;  // the last time the output pin was toggled
 unsigned long debounceDelay = 50;    // the debounce time; increase if the output flickers
+// -1 when the motor is stopped by this button, 1 when it is running
 int ledState = -1;
 const int buttonPin1 = 4;    // the number of the pushbutton pin                // the current reading from the input pin
 int lastButtonState1 = LOW;   // the previous reading from the input pin
@@ -11,8 +13,10 @@ int lastButtonState1 = LOW;   // the previous reading from the input pin
 // milliseconds, will quickly become a bigger number than can be stored in an int.
 unsigned long lastDebounceTime1 = 0;  // the last time the output pin was toggled
 unsigned long debounceDelay1 = 50;    // the debounce time; increase if the output flickers
+// Same thing for the left button. The two states do not know each other.
 int ledState1 = -1;
 
+// Buttons as inputs, direction and speed pins as outputs
 void setup() {
   pinMode(buttonPin, INPUT);
   pinMode(buttonPin1, INPUT);
@@ -23,6 +27,7 @@ void setup() {
   Serial.begin(9600);
 }
 
+// Buttons first, then the commands of the serial port. A press shorter than the 500 ms of the delay can be missed.
 void loop() {
   int buttonState = digitalRead(buttonPin);
 
@@ -82,6 +87,7 @@ void loop() {
 }
 
 
+// Speed 0
 void turnOff(){
   digitalWrite(8, HIGH);
   digitalWrite(7, LOW);
@@ -89,6 +95,7 @@ void turnOff(){
 }
 
 
+// Speed 250 out of 255
 void turnRight(){
   digitalWrite(8, HIGH);
   digitalWrite(7, LOW);
@@ -96,6 +103,7 @@ void turnRight(){
 }
 
 
+// Same speed, other direction
 void turnLeft(){
   digitalWrite(8, LOW);
   digitalWrite(7, HIGH);

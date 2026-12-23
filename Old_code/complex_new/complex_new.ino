@@ -1,17 +1,22 @@
+// Buttons of EC463_1button and rotation by angle of complex together. A button turns by the last angle asked, 30 degrees at the start.
 const int buttonPin = 12;
 int lastButtonState = LOW;
 unsigned long lastDebounceTime = 0;
 unsigned long debounceDelay = 50;
+// -1 when stopped, 1 when running. Not updated when the encoder stops the motor, so the next press only sends a stop.
 int ledState = -1;
 const int buttonPin1 = 4;
 int lastButtonState1 = LOW;
 unsigned long lastDebounceTime1 = 0;
 unsigned long debounceDelay1 = 50;
 int ledState1 = -1;
+// Number of pulses since the start of the move
 double encoderValue=0; void count();
 double rotation_angle = 0.0;
+// Target in degrees
 double to_be_rotated_by = 30;
 
+// Speed 0
 void turnOff(){
  encoderValue = 0 ;
  digitalWrite(8, HIGH);
@@ -20,6 +25,7 @@ void turnOff(){
 }
 
 
+// Speed 90 out of 255
 void turnRight(){
  encoderValue = 0 ;
  digitalWrite(8, HIGH);
@@ -28,6 +34,7 @@ void turnRight(){
 }
 
 
+// Same speed, other direction
 void turnLeft(){
   encoderValue = 0 ;
   digitalWrite(8, LOW);
@@ -36,6 +43,7 @@ void turnLeft(){
 }
 
 
+// Interrupt at each pulse of the encoder, stops the motor when the angle is reached
 void count(){
   encoderValue++;
 
@@ -48,12 +56,14 @@ void count(){
 
 }
 
+// 8400 pulses for one full turn, returns degrees
 double encToAngle(double encoder){
   double angle =  (encoder*360)/8400.0;
   return angle;
 }
 
 
+// Buttons, encoder on pin 2, motor pins
 void setup(){
  pinMode(buttonPin, INPUT);
  pinMode(buttonPin1, INPUT);
@@ -66,6 +76,7 @@ void setup(){
  Serial.begin(9600);
 }
 
+// Buttons, then debug prints, then the commands of the serial port
 void loop() {
   int buttonState = digitalRead(buttonPin);
 

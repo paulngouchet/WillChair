@@ -1,7 +1,11 @@
+// Rotation by an angle using the encoder: 10 turns right by 10 degrees, 15 turns left by 15 degrees, 20 stops.
+// Number of pulses since the start of the move. Changed by the interrupt and by loop, and not declared volatile.
 double encoderValue=0; void count();
 double rotation_angle = 0.0;
+// Target in degrees
 double to_be_rotated_by = 0.0;
 
+// Speed 0
 void turnOff(){
   digitalWrite(8, HIGH);
   digitalWrite(7, LOW);
@@ -9,6 +13,7 @@ void turnOff(){
   encoderValue = 0 ;
 }
 
+// Speed 60 out of 255
 void turnRight(){
   encoderValue = 0 ;
   digitalWrite(8, HIGH);
@@ -17,6 +22,7 @@ void turnRight(){
 }
 
 
+// Speed 100 out of 255, faster than to the right
 void turnLeft(){
   encoderValue = 0 ;
   digitalWrite(8, LOW);
@@ -24,6 +30,7 @@ void turnLeft(){
   analogWrite(9, 100);
 }
 
+// Interrupt, runs at each pulse of the encoder on pin 2. Stops the motor when the angle is reached, nothing else does.
 void count(){
   encoderValue++;
 
@@ -35,12 +42,14 @@ void count(){
   }
 }
 
+// 8400 pulses for one full turn, returns degrees
 double encToAngle(double encoder){
   double angle =  (encoder*360)/8400.0;
   return angle;
 }
 
 
+// The encoder is on pin 2, one of the pins that accept interrupts
 void setup() {
   pinMode(2,INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(2),count,FALLING);
@@ -52,6 +61,7 @@ void setup() {
   Serial.begin(9600);
 }
 
+// Prints the angle and reads the commands, every half second
 void loop() {
   Serial.print("Starting\n");
   Serial.print("angle of rotation =");

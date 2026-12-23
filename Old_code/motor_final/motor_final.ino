@@ -1,3 +1,5 @@
+// Same commands as EC463_1 without the functions: 0 right, 1 left, a stop.
+// Pins 7 and 8 give the direction, pin 9 the speed (0 to 255)
 void setup(){
   // put your setup code here, to run once:
   pinMode(7, OUTPUT);
@@ -6,6 +8,7 @@ void setup(){
   Serial.begin(9600);
 }
 
+// Reads the commands, each one stays active until the next
 void loop() {
 
   while(Serial.available() > 0){
