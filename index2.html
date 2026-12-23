@@ -6,12 +6,15 @@
   <link rel="stylesheet" type="text/css" href="style.css">
 </head>
 <body>
+  <!-- The three buttons send a, 0 and 1, defined in the script at the bottom -->
   <button class="button button2" onclick="turnOff()"> OFF </button>
   <button class="button button2" onclick="right()"> RIGHT </button>
   <button class="button button2" onclick="left()"> LEFT </button>
 
+<!-- Served by socket.io itself, loaded a second time from the CDN below -->
 <script src="/socket.io/socket.io.js"></script>
   <!-- Generator: Adobe Illustrator 18.0.0, SVG Export Plug-In  -->
+<!-- Drawing of the arm, animated by the style file -->
 <svg version="1.2" baseProfile="tiny"
 	 xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:a="http://ns.adobe.com/AdobeSVGViewerExtensions/3.0/"
 	 x="0px" y="0px" width="507.8px" height="464.9px" viewBox="0 0 507.8 464.9" xml:space="preserve">
@@ -85,6 +88,7 @@
 </g>
 </svg>
 
+<!-- First connection, a second one is opened below so each page counts twice -->
 <script>
   var socket = io();
 </script>
@@ -93,18 +97,22 @@
 <script>
   var socket = io();
 
+  // 0 is turn right in the sketches
   function right(){
     socket.emit('chat message', "0")
   }
 
+  // 1 is turn left
   function left(){
     socket.emit('chat message', "1")
   }
 
+  // a is stop
   function turnOff(){
     socket.emit('chat message', "a")
   }
 
+  // Commands of the complex sketches, no button calls them: 10 right by 10 degrees, 15 left by 15 degrees, 20 stop
   function complex(){
     socket.emit('chat message', 10)
   }
