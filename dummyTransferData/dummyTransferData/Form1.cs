@@ -18,11 +18,11 @@ namespace dummyTransferData
         }
 
         private void Form1_Load(object sender, EventArgs e){
-            if (File.Exists(@"C:\Users\Paul\Documents\Senior Design Project\coordinate.txt") ){
-              File.Delete(@"C:\Users\Paul\Documents\Senior Design Project\coordinate.txt");
+            // In the folder where the program is started, the server reads it there
+            string path = "coordinate.txt";
+            if (File.Exists(path)){
+              File.Delete(path);
             }
-
-            string path = @"C:\Users\Paul\Documents\Senior Design Project\coordinate.txt";
             Random rnd = new Random();
             int angle = rnd.Next(150, 250);
             int distance = rnd.Next(150, 250);
