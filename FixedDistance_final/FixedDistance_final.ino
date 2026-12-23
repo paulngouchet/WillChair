@@ -1,92 +1,44 @@
-#include <elapsedMillis.h>
+// Test of the actuator alone: "1" extends by 400 mm, waits 15 s and retracts. "r" retracts. 'a' stops.
+// It was moving alone at power on. NEVER TRIED ON THE REAL ARM since the stop was added
+#include <ArmSafety.h>
 
-const int relay1 = 4;
-const int relay2 = 5;
-uint32_t period;
-int direct;
-int a ;
+const uint16_t DISTANCE = 400;   // mm
+const uint32_t PAUSE = 15000;    // ms
 
-void setup() {
-  a = 0;
-  direct = 1;
-  pinMode(relay1, OUTPUT);
-  pinMode(relay2, OUTPUT);
-  Serial.begin(9600);
+enum Step { WAITING, EXTENDING, PRESSING, RETRACTING };
+Step step = WAITING;
+uint32_t stepAt = 0;
+
+void go(Step next){
+  step = next;
+  stepAt = millis();
+  arm.setSequence(next != WAITING);
 }
 
-void extendActuator() {
-  digitalWrite(relay1, HIGH);
-  digitalWrite(relay2, LOW);
-}
-
-void retractActuator() {
-  digitalWrite(relay1, LOW);
-  digitalWrite(relay2, HIGH);
-}
-
-
-void stopActuator() {
-  digitalWrite(relay1, LOW);
-  digitalWrite(relay2, LOW);
-}
-
-void moveFixedDistance(int distance)
-{
-  const int actuator_speed = 30;
-  const int reqtime = distance/30;
-  uint32_t period = reqtime * 1000;
-  elapsedMillis timeElapsed;
-
-   while(timeElapsed < period  ){
-      extendActuator();
-   }
-
-}
-
-void moveFixedDistanceDown(int distance){
-  const int actuator_speed = 30;
-  const int reqtime = distance/30;
-  uint32_t newperiod = reqtime * 1000;
-  elapsedMillis newtimeElapsed;
-
-   while(newtimeElapsed < newperiod){
-      retractActuator();
-   }
-
-}
-
-void singleFunction(int distance){
-  Serial.println(direct);
-  Serial.println("starting");
-
-  if(1 == direct){
-    Serial.println("starting2");
-    moveFixedDistance(distance);
-  }
-  else{
-    Serial.println("starting3");
-    moveFixedDistanceDown(distance);
-  }
-
-  if (1 == direct){
-    direct = 0;
-  }
-  else{
-    direct = 1;
-  }
-
-  delay(15000);
-}
-
-void repeat(int distance){
-  for(int i = 0 ; i < 2 ; i++)
-    singleFunction(distance);
+void setup(){
+  arm.begin(true);
 }
 
 void loop(){
+  arm.update();
+  if(arm.wasStopped()) step = WAITING;
 
-  if(a == 0 ){
-    a++;
-    repeat(400) ;
+  const char *text = arm.command();
+  if(text){
+    if(step != WAITING) arm.stop(F("new command during a move"));
+    else if(strcmp(text, "r") == 0){
+      if(arm.retract()) go(RETRACTING);
+    }
+    else if(strcmp(text, "1") != 0) arm.refuse(F("unknown command"));
+    else if(arm.isOut()) arm.refuse(F("retract the arm first"));
+    else if(arm.extend(DISTANCE)) go(EXTENDING);
+    return;
   }
+
+  if(step == WAITING || arm.moving()) return;
+  if(step == EXTENDING) go(PRESSING);
+  else if(step == PRESSING && millis() - stepAt >= PAUSE){
+    if(arm.retract()) go(RETRACTING);
+  }
+  else if(step == RETRACTING) go(WAITING);
 }
